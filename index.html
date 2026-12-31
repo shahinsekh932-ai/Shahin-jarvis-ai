@@ -1,0 +1,79 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHAHIN JARVIS AI</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background: #07111f;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  padding: 30px 15px;
+}
+
+h1 {
+  color: #00d9ff;
+}
+
+.robot {
+  font-size: 100px;
+  margin: 40px 0;
+}
+
+button {
+  background: #00c8ff;
+  color: #00111f;
+  border: none;
+  padding: 16px 25px;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+#status {
+  color: #00e5a0;
+  margin-top: 25px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>SHAHIN JARVIS AI</h1>
+
+<div class="robot">🤖</div>
+
+<h2>Hello Shahin!</h2>
+
+<p>Your personal AI assistant is ready.</p>
+
+<button onclick="speak()">Talk to Jarvis</button>
+
+<p id="status">System Ready</p>
+
+<script>
+function speak() {
+
+  const message = new SpeechSynthesisUtterance(
+    "Hello Shahin. I am Jarvis. How can I help you?"
+  );
+
+  message.lang = "en-US";
+
+  speechSynthesis.speak(message);
+
+  document.getElementById("status").innerText =
+    "Jarvis is speaking...";
+}
+</script>
+
+</body>
+</html>
