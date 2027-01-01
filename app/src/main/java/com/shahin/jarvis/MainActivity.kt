@@ -9,50 +9,38 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.text.Normalizer
 import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var tts: TextToSpeech
-    private lateinit var text: TextView
-    private var lang = "bn-IN"
+    private lateinit var screen: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         val layout = LinearLayout(this)
         layout.orientation = LinearLayout.VERTICAL
         layout.gravity = Gravity.CENTER
 
-        text = TextView(this)
-        text.text = "SHAHIN JARVIS AI\n\nHello Shahin!"
-        text.textSize = 24f
-        text.gravity = Gravity.CENTER
-        layout.addView(text)
+        screen = TextView(this)
+        screen.text = "SHAHIN JARVIS AI V2"
+        screen.textSize = 24f
+        screen.gravity = Gravity.CENTER
+        layout.addView(screen)
 
-        addButton(layout, "🎤 বাংলা", "bn-IN")
-        addButton(layout, "🎤 English", "en-IN")
-        addButton(layout, "🎤 हिन्दी", "hi-IN")
-        setContentView(layout)
-
-        tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts.language = Locale.US
-                tts.speak("Hello Shahin", TextToSpeech.QUEUE_FLUSH, null, "hello")
-            }
+        val languages = listOf("বাংলা" to "bn-IN",
+            "English" to "en-IN", "हिन्दी" to "hi-IN")
+        for ((label, code) in languages) {
+            val button = Button(this)
+            button.text = label
+            button.setOnClickListener { listen(code) }
+            layout.addView(button)
         }
-    }
-
-    private fun addButton(layout: LinearLayout, label: String, code: String) {
-        val button = Button(this)
-        button.text = label
-        button.textSize = 20f
-        button.setOnClickListener { listen(code) }
-        layout.addView(button)
+        setContentView(layout)
+        tts = TextToSpeech(this) { }
     }
 
     private fun listen(code: String) {
-        lang = code
-        tts.stop()
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
             RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -60,18 +48,37 @@ class MainActivity : Activity() {
         try {
             startActivityForResult(intent, 1)
         } catch (e: Exception) {
-            text.text = "Voice recognition pawa jayni"
+            screen.text = "Voice pawa jayni"
         }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 1 && resultCode == RESULT_OK) {
-            val said = data?.getStringArrayListExtra(
-                RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return
-            text.text = said
-            tts.language = Locale.forLanguageTag(lang)
-            tts.speak(said, TextToSpeech.QUEUE_FLUSH, null, "reply")
+        if (requestCode != 1 || resultCode != RESULT_OK) return
+        val said = data?.getStringArrayListExtra(
+            RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return
+        screen.text = "V2\n" + said
+        openApp(clean(said))
+    }
+
+    private fun clean(s: String) =
+        Normalizer.normalize(s, Normalizer.Form.NFC).lowercase(Locale.ROOT)
+
+    private fun openApp(said: String) {
+        val apps = mapOf(
+            "com.google.android.youtube" to listOf("youtube", "ইউটিউব", "यूट्यूब"),
+            "com.whatsapp" to listOf("whatsapp", "হোয়াটসঅ্যাপ", "व्हाट्सएप"),
+            "com.android.chrome" to listOf("chrome", "ক্রোম", "क्रोम"),
+            "com.facebook.katana" to listOf("facebook", "ফেসবুক", "फेसबुक"))
+        val text = said.replace(" ", "")
+        val match = apps.entries.firstOrNull { entry ->
+            entry.value.any { text.contains(clean(it)) }
+        }
+        val launch = match?.let { packageManager.getLaunchIntentForPackage(it.key) }
+        if (launch != null) {
+            startActivity(launch)
+        } else {
+            tts.speak("App not found", TextToSpeech.QUEUE_FLUSH, null, "no")
         }
     }
 
