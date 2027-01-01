@@ -1,141 +1,27 @@
-package com.shahin.jarvis
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-import android.app.Activity
-import android.content.Intent
-import android.os.Bundle
-import android.speech.RecognizerIntent
-import android.speech.tts.TextToSpeech
-import android.view.Gravity
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
-import java.text.Normalizer
-import java.util.Locale
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+        </intent>
+    </queries>
 
-class MainActivity : Activity() {
-    private lateinit var tts: TextToSpeech
-    private lateinit var text: TextView
-    private var lang = "bn-IN"
+    <application
+        android:label="SHAHIN JARVIS AI"
+        android:theme="@android:style/Theme.Material.NoActionBar">
 
-    private val openWords = listOf("open", "kholo", "kholun",
-        "খোলো", "খুলো", "খোল", "খুলুন", "ওপেন",
-        "खोलो", "खोलें", "खोल", "ओपन").map { clean(it) }
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
-    private val extraWords = listOf("koro", "karo", "app", "the", "please",
-        "jarvis", "করো", "কর", "করুন", "অ্যাপ", "करो", "ऐप").map { clean(it) }
-
-    private val aliases = mapOf(
-        "ইউটিউব" to "youtube", "यूट्यूब" to "youtube",
-        "হোয়াটসঅ্যাপ" to "whatsapp", "व्हाट्सएप" to "whatsapp",
-        "व्हाट्सऐप" to "whatsapp", "ফেসবুক" to "facebook",
-        "फेसबुक" to "facebook", "ক্যামেরা" to "camera",
-        "कैमरा" to "camera", "ক্রোম" to "chrome", "क्रोम" to "chrome",
-        "সেটিংস" to "settings", "सेटिंग्स" to "settings"
-    ).mapKeys { clean(it.key) }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        val layout = LinearLayout(this)
-        layout.orientation = LinearLayout.VERTICAL
-        layout.gravity = Gravity.CENTER
-
-        text = TextView(this)
-        text.text = "SHAHIN JARVIS AI\n\nHello Shahin!"
-        text.textSize = 24f
-        text.gravity = Gravity.CENTER
-        layout.addView(text)
-
-        addButton(layout, "🎤 বাংলা", "bn-IN")
-        addButton(layout, "🎤 English", "en-IN")
-        addButton(layout, "🎤 हिन्दी", "hi-IN")
-        setContentView(layout)
-
-        tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts.language = Locale.US
-                speak("Hello Shahin")
-            }
-        }
-    }
-
-    private fun addButton(layout: LinearLayout, label: String, code: String) {
-        val button = Button(this)
-        button.text = label
-        button.textSize = 20f
-        button.setOnClickListener { listen(code) }
-        layout.addView(button)
-    }
-
-    private fun listen(code: String) {
-        lang = code
-        tts.stop()
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, code)
-        try {
-            startActivityForResult(intent, 1)
-        } catch (e: Exception) {
-            text.text = "Voice recognition pawa jayni"
-        }
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 1 && resultCode == RESULT_OK) {
-            val said = data?.getStringArrayListExtra(
-                RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return
-            text.text = said
-            tts.language = Locale.forLanguageTag(lang)
-            handle(said)
-        }
-    }
-
-    private fun clean(s: String): String =
-        Normalizer.normalize(s, Normalizer.Form.NFC).lowercase(Locale.ROOT).trim()
-
-    private fun handle(said: String) {
-        val words = clean(said).split(" ", ".", ",", "।", "?")
-            .filter { it.isNotEmpty() }
-        if (words.none { it in openWords }) {
-            speak(said)
-            return
-        }
-        var target = words
-            .filter { it !in openWords && it !in extraWords }
-            .joinToString("")
-        target = aliases[target] ?: target
-        if (target.isEmpty()) {
-            speak(said)
-            return
-        }
-
-        val main = Intent(Intent.ACTION_MAIN)
-        main.addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = packageManager.queryIntentActivities(main, 0).map {
-            val name = clean(it.loadLabel(packageManager).toString()).replace(" ", "")
-            name to it.activityInfo.packageName
-        }
-        val found = apps.firstOrNull { it.first == target }
-            ?: apps.firstOrNull { target.length >= 3 && it.first.contains(target) }
-        val launch = found?.let { packageManager.getLaunchIntentForPackage(it.second) }
-
-        if (found != null && launch != null) {
-            speak("Opening " + found.first)
-            startActivity(launch)
-        } else {
-            text.text = said + "\n\nApp pawa jayni"
-            speak("App not found")
-        }
-    }
-
-    private fun speak(words: String) {
-        tts.speak(words, TextToSpeech.QUEUE_FLUSH, null, "reply")
-    }
-
-    override fun onDestroy() {
-        tts.shutdown()
-        super.onDestroy()
-    }
-}
+    </application>
+</manifest>
