@@ -19,6 +19,14 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Download voice model
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fL -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+          unzip -q model.zip
+          mv vosk-model-small-en-us-0.15 app/src/main/assets/model-en-us
+          echo "model-1" > app/src/main/assets/model-en-us/uuid
+
       - run: gradle assembleDebug
 
       - uses: actions/upload-artifact@v6
