@@ -28,6 +28,7 @@ class WakeService : Service(), RecognitionListener {
     private var started = false
     private var stopped = false
     private var awakeUntil = 0L
+    private var hits = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -52,7 +53,7 @@ class WakeService : Service(), RecognitionListener {
 
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.US
+                tts?.language = Locale.UK
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) {}
                     override fun onDone(id: String?) { resumeMic() }
@@ -79,6 +80,64 @@ class WakeService : Service(), RecognitionListener {
         return START_NOT_STICKY
     }
 
+    private fun isAwake() = SystemClock.elapsedRealtime() < awakeUntil
+
+    private fun called(text: String) =
+        text.split(" ").any { it == "ether" || it == "either" }
+
+    private fun wake() {
+        hits = 0
+        awakeUntil = SystemClock.elapsedRealtime() + 12000
+        show("Yes sir?")
+        say("Yes sir?")
+    }
+
+    private fun runCommand(heard: String): Boolean {
+        val words = heard.split(" ")
+        if ("open" !in words) return false
+        val text = heard.replace(" ", "").replace("'", "")
+        val app = when {
+            "youtube" in text -> "YouTube" to "com.google.android.youtube"
+            "whatsup" in text -> "WhatsApp" to "com.whatsapp"
+            "chrome" in text -> "Chrome" to "com.android.chrome"
+            "facebook" in text -> "Facebook" to "com.facebook.katana"
+            else -> return false
+        }
+        awakeUntil = 0L
+        val launch = packageManager.getLaunchIntentForPackage(app.second)
+        if (launch == null) {
+            say("Sorry sir, I could not find " + app.first)
+            return true
+        }
+        say("Yes sir, opening " + app.first)
+        startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return true
+    }
+
+    override fun onPartialResult(hypothesis: String?) {
+        val heard = JSONObject(hypothesis ?: return).optString("partial")
+        if (isAwake()) {
+            runCommand(heard)
+            return
+        }
+        hits = if (called(heard)) hits + 1 else 0
+        if (hits >= 2) wake()
+    }
+
+    override fun onResult(hypothesis: String?) {
+        val heard = JSONObject(hypothesis ?: return).optString("text")
+        hits = 0
+        if (heard.isEmpty()) return
+        show("Heard: " + heard)
+        if (isAwake()) {
+            if (!runCommand(heard) && "open" in heard.split(" ")) {
+                say("Sorry sir, I did not understand")
+            }
+        } else if (called(heard)) {
+            if (!runCommand(heard)) wake()
+        }
+    }
+
     private fun say(words: String) {
         speech?.setPause(true)
         val result = tts?.speak(words, TextToSpeech.QUEUE_FLUSH, null, "reply")
@@ -91,47 +150,7 @@ class WakeService : Service(), RecognitionListener {
                 speech?.reset()
                 speech?.setPause(false)
             }
-        }, 400)
-    }
-
-    override fun onResult(hypothesis: String?) {
-        val heard = JSONObject(hypothesis ?: return).optString("text")
-        if (heard.isEmpty()) return
-        show("Heard: " + heard)
-
-        val words = heard.split(" ")
-        val called = "ether" in words || "either" in words
-        val awake = SystemClock.elapsedRealtime() < awakeUntil
-        if (!called && !awake) return
-
-        val rest = words.filter { it != "ether" && it != "either" }
-        if (rest.isEmpty()) {
-            awakeUntil = SystemClock.elapsedRealtime() + 8000
-            say("Yes sir?")
-            return
-        }
-        awakeUntil = 0L
-
-        val text = heard.replace(" ", "").replace("'", "")
-        val app = when {
-            "open" !in words -> null
-            "youtube" in text -> "YouTube" to "com.google.android.youtube"
-            "whatsup" in text -> "WhatsApp" to "com.whatsapp"
-            "chrome" in text -> "Chrome" to "com.android.chrome"
-            "facebook" in text -> "Facebook" to "com.facebook.katana"
-            else -> null
-        }
-        if (app == null) {
-            say("Sorry sir, I did not understand")
-            return
-        }
-        val launch = packageManager.getLaunchIntentForPackage(app.second)
-        if (launch == null) {
-            say("Sorry sir, I could not find " + app.first)
-            return
-        }
-        say("Yes sir, opening " + app.first)
-        startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }, 200)
     }
 
     private fun notice(message: String): Notification {
@@ -152,7 +171,6 @@ class WakeService : Service(), RecognitionListener {
             .notify(1, notice(message))
     }
 
-    override fun onPartialResult(hypothesis: String?) {}
     override fun onFinalResult(hypothesis: String?) {}
     override fun onTimeout() {}
     override fun onError(exception: Exception?) {
